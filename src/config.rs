@@ -1,3 +1,5 @@
+//! Paths and files owned by sshseed.
+
 use crate::cli::SeedRequest;
 use std::env;
 use std::fs::{self, OpenOptions};

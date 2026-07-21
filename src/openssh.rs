@@ -1,3 +1,5 @@
+//! Calls into the user's OpenSSH tools instead of reimplementing SSH.
+
 use crate::cli::SeedRequest;
 use crate::config::{set_mode, Paths};
 use std::env;

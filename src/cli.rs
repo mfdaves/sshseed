@@ -1,3 +1,5 @@
+//! The small, dependency-free command-line parser.
+
 use std::env;
 use std::ffi::{OsStr, OsString};
 

@@ -1,3 +1,5 @@
+//! The deliberately linear host-onboarding workflow.
+
 use crate::cli::SeedRequest;
 use crate::config::{self, ConfigState, Paths};
 use crate::openssh::{self, KeyState};
