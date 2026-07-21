@@ -12,8 +12,8 @@ host to your SSH config, and checks that the new login works.
 
 ## Status
 
-The command-line interface is in place. The SSH setup workflow is being built
-in the next commits.
+Key generation and managed SSH configuration are in place. Public-key
+installation and the final connection check follow in the next commit.
 
 ## Usage
 

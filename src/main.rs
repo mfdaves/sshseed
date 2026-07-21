@@ -1,4 +1,7 @@
 mod cli;
+mod config;
+mod openssh;
+mod seed;
 
 use std::process::ExitCode;
 
@@ -13,11 +16,12 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Ok(cli::Action::Seed(request)) => {
-            eprintln!(
-                "sshseed: setup for {}@{} as '{}' is not implemented yet",
-                request.user, request.host, request.alias
-            );
-            ExitCode::from(1)
+            if let Err(error) = seed::run(&request) {
+                eprintln!("sshseed: {error}");
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
         }
         Err(error) => {
             eprintln!("sshseed: {error}\n\nTry 'sshseed --help' for usage.");
