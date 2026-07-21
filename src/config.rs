@@ -83,11 +83,13 @@ pub fn install(request: &SeedRequest, paths: &Paths) -> Result<ConfigState, Stri
         ConfigState::Created => unreachable!("inspect never returns Created"),
     };
 
+    set_mode(&paths.fragment, 0o600)?;
     ensure_main_include(&paths.main_config)?;
     Ok(state)
 }
 
 pub fn inspect(request: &SeedRequest, paths: &Paths) -> Result<ConfigState, String> {
+    reject_symlink(&paths.fragment)?;
     let fragment = render_fragment(request);
     let state = match fs::read_to_string(&paths.fragment) {
         Ok(current) if current == fragment => ConfigState::Existing,
@@ -212,6 +214,7 @@ mod tests {
     use super::{ensure_layout, install, render_fragment, ConfigState, Paths, HEADER};
     use crate::cli::SeedRequest;
     use std::fs;
+    use std::os::unix::fs::symlink;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -264,6 +267,19 @@ mod tests {
         let paths = Paths::under(&home, "production");
         ensure_layout(&paths).unwrap();
         fs::write(&paths.fragment, "Host production\n    HostName elsewhere\n").unwrap();
+
+        assert!(install(&request(), &paths).is_err());
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn refuses_a_symlinked_fragment() {
+        let home = home();
+        let paths = Paths::under(&home, "production");
+        ensure_layout(&paths).unwrap();
+        let target = home.join("host-fragment");
+        fs::write(&target, render_fragment(&request())).unwrap();
+        symlink(target, &paths.fragment).unwrap();
 
         assert!(install(&request(), &paths).is_err());
         fs::remove_dir_all(home).unwrap();

@@ -96,8 +96,20 @@ fn completes_the_workflow_and_makes_reruns_a_no_op() {
     assert!(home.root.join(".ssh/sshseed/keys/production").is_file());
     assert!(home.root.join(".ssh/sshseed/config.d/production").is_file());
 
+    let private_key = home.root.join(".ssh/sshseed/keys/production");
+    let fragment = home.root.join(".ssh/sshseed/config.d/production");
+    fs::set_permissions(&private_key, fs::Permissions::from_mode(0o644)).unwrap();
+    fs::set_permissions(&fragment, fs::Permissions::from_mode(0o644)).unwrap();
     let second = home.run(false);
     assert!(second.status.success(), "{}", text(&second));
+    assert_eq!(
+        fs::metadata(private_key).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        fs::metadata(fragment).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     let log = fs::read_to_string(&home.log).unwrap();
     assert_eq!(log.lines().filter(|line| *line == "keygen").count(), 1);
     assert_eq!(

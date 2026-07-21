@@ -147,7 +147,12 @@ fn parse_target(target: &str) -> Result<(String, String), String> {
         .and_then(|value| value.strip_suffix(']'))
         .unwrap_or(raw_host);
 
-    if host.is_empty() || host.starts_with('-') || host.contains('@') || unsafe_value(host) {
+    if host.is_empty()
+        || host.starts_with('-')
+        || !host.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_' | ':' | '%')
+        })
+    {
         return Err(format!("invalid SSH host '{raw_host}'"));
     }
 
@@ -206,6 +211,7 @@ mod tests {
     fn rejects_bad_targets_and_ports() {
         assert!(parse(["prod", "example.com"]).is_err());
         assert!(parse(["prod", "root@bad host"]).is_err());
+        assert!(parse(["prod", "root@bad#host"]).is_err());
         assert!(parse(["prod", "root@example.com", "--port=0"]).is_err());
         assert!(parse(["prod", "root@example.com", "--port=70000"]).is_err());
     }

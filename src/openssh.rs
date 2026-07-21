@@ -38,7 +38,11 @@ pub fn ensure_key(paths: &Paths, alias: &str) -> Result<KeyState, String> {
         regular_file(&paths.private_key)?,
         regular_file(&paths.public_key)?,
     ) {
-        (true, true) => return Ok(KeyState::Existing),
+        (true, true) => {
+            set_mode(&paths.private_key, 0o600)?;
+            set_mode(&paths.public_key, 0o644)?;
+            return Ok(KeyState::Existing);
+        }
         (false, false) => {}
         _ => {
             return Err(format!(
@@ -234,8 +238,7 @@ fn program_exists(program: &str) -> Result<bool, String> {
                 return Ok(true)
             }
             Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(format!("cannot inspect $PATH: {error}")),
+            Err(_) => {}
         }
     }
     Ok(false)
