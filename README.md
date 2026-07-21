@@ -10,11 +10,6 @@ $ ssh production
 It creates a dedicated key, installs the public half on the server, adds the
 host to your SSH config, and checks that the new login works.
 
-## Status
-
-Key generation and managed SSH configuration are in place. Public-key
-installation and the final connection check follow in the next commit.
-
 ## Usage
 
 ```text

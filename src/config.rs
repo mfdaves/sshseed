@@ -51,6 +51,7 @@ impl Paths {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigState {
+    Missing,
     Created,
     Existing,
 }
@@ -70,6 +71,21 @@ pub fn ensure_layout(paths: &Paths) -> Result<(), String> {
 }
 
 pub fn install(request: &SeedRequest, paths: &Paths) -> Result<ConfigState, String> {
+    let state = match inspect(request, paths)? {
+        ConfigState::Missing => {
+            let fragment = render_fragment(request);
+            atomic_write(&paths.fragment, fragment.as_bytes(), 0o600)?;
+            ConfigState::Created
+        }
+        ConfigState::Existing => ConfigState::Existing,
+        ConfigState::Created => unreachable!("inspect never returns Created"),
+    };
+
+    ensure_main_include(&paths.main_config)?;
+    Ok(state)
+}
+
+pub fn inspect(request: &SeedRequest, paths: &Paths) -> Result<ConfigState, String> {
     let fragment = render_fragment(request);
     let state = match fs::read_to_string(&paths.fragment) {
         Ok(current) if current == fragment => ConfigState::Existing,
@@ -80,10 +96,7 @@ pub fn install(request: &SeedRequest, paths: &Paths) -> Result<ConfigState, Stri
                 paths.fragment.display()
             ))
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            atomic_write(&paths.fragment, fragment.as_bytes(), 0o600)?;
-            ConfigState::Created
-        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => ConfigState::Missing,
         Err(error) => {
             return Err(format!(
                 "cannot read {}: {error}",
@@ -92,7 +105,7 @@ pub fn install(request: &SeedRequest, paths: &Paths) -> Result<ConfigState, Stri
         }
     };
 
-    ensure_main_include(&paths.main_config)?;
+    check_main_include(&paths.main_config)?;
     Ok(state)
 }
 
@@ -107,6 +120,18 @@ fn render_fragment(request: &SeedRequest) -> String {
 }
 
 fn ensure_main_include(path: &Path) -> Result<(), String> {
+    let current = check_main_include(path)?;
+    if current.starts_with(HEADER) {
+        return set_mode(path, 0o600);
+    }
+
+    let mut updated = String::with_capacity(HEADER.len() + current.len());
+    updated.push_str(HEADER);
+    updated.push_str(&current);
+    atomic_write(path, updated.as_bytes(), 0o600)
+}
+
+fn check_main_include(path: &Path) -> Result<String, String> {
     reject_symlink(path)?;
     let current = match fs::read_to_string(path) {
         Ok(current) => current,
@@ -114,20 +139,13 @@ fn ensure_main_include(path: &Path) -> Result<(), String> {
         Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
     };
 
-    if current.starts_with(HEADER) {
-        return set_mode(path, 0o600);
-    }
-    if current.lines().any(|line| line.trim() == INCLUDE) {
+    if !current.starts_with(HEADER) && current.lines().any(|line| line.trim() == INCLUDE) {
         return Err(format!(
             "{} already contains the sshseed Include outside the managed header; move it to the top or remove it before retrying",
             path.display()
         ));
     }
-
-    let mut updated = String::with_capacity(HEADER.len() + current.len());
-    updated.push_str(HEADER);
-    updated.push_str(&current);
-    atomic_write(path, updated.as_bytes(), 0o600)
+    Ok(current)
 }
 
 fn reject_symlink(path: &Path) -> Result<(), String> {
