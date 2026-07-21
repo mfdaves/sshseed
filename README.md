@@ -22,7 +22,13 @@ come from the OpenSSH tools you already use.
 Some macOS installations provide `ssh-copy-id` separately from the built-in
 SSH client.
 
-Build and install from a checkout:
+Install directly from GitHub:
+
+```console
+$ cargo install --git https://github.com/mfdaves/sshseed
+```
+
+Or build and install from a checkout:
 
 ```console
 $ cargo install --path .
